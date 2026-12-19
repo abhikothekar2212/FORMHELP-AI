@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="FORMHELP AI makes government services and application guidance easier to understand.">
+  <title>FORMHELP AI | Government Forms Made Simple</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="FORMHELP AI home"><span class="brand-mark">F</span><span>FORMHELP <b>AI</b></span></a>
+    <nav aria-label="Main navigation">
+      <a href="{{ url_for('services') }}" data-en="Explore services" data-hi="सेवाएँ देखें" data-mr="सेवा पाहा">Explore services</a>
+      <a href="#how" data-en="How it works" data-hi="यह कैसे काम करता है" data-mr="हे कसे कार्य करते">How it works</a>
+    </nav>
+    <label class="language-label" for="language">Language
+      <select id="language" aria-label="Choose language">
+        <option value="en">English</option><option value="hi">हिन्दी</option><option value="mr">मराठी</option>
+      </select>
+    </label>
+    <div class="home-account">{% if session.get('user_id') %}<a class="account-button" href="{{ url_for('dashboard') }}">My dashboard <span aria-hidden="true">→</span></a>{% else %}<a class="account-link" href="{{ url_for('login') }}">Sign in</a><a class="account-button" href="{{ url_for('register') }}">Create account <span aria-hidden="true">→</span></a>{% endif %}</div>
+  </header>
+
+  <main>
+    {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="home-flashes">{% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}{% endwith %}
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="live-dot"></span> SIMPLE GUIDANCE. CLEAR NEXT STEPS.</div>
+        <h1 data-en="Government forms, <em>made simple.</em>" data-hi="सरकारी फॉर्म, <em>अब आसान.</em>" data-mr="सरकारी फॉर्म, <em>आता सोपे.</em>">Government forms, <em>made simple.</em></h1>
+        <p data-en="Understand services, documents and application steps in a language that works for you." data-hi="सेवाओं, दस्तावेज़ों और आवेदन के चरणों को अपनी भाषा में समझें।" data-mr="सेवा, कागदपत्रे आणि अर्जाची प्रक्रिया आपल्या भाषेत समजून घ्या.">Understand services, documents and application steps in a language that works for you.</p>
+        <form class="search-box" id="searchForm" role="search" action="{{ url_for('services') }}" method="get">
+          <span aria-hidden="true">⌕</span>
+          <input id="serviceSearch" name="q" type="search" placeholder="What service are you looking for?" aria-label="Search services">
+          <button type="submit" data-en="Search" data-hi="खोजें" data-mr="शोधा">Search</button>
+        </form>
+        <div class="trust-note">ⓘ <span data-en="Guidance is informational. Always verify requirements on the official government website." data-hi="यह जानकारी मार्गदर्शन के लिए है। आधिकारिक सरकारी वेबसाइट पर आवश्यकताएँ जाँचें।" data-mr="ही माहिती मार्गदर्शनासाठी आहे. अधिकृत सरकारी वेबसाइटवर तपशील तपासा.">Guidance is informational. Always verify requirements on the official government website.</span></div>
+      </div>
+      <div class="hero-art" aria-label="Illustration of a digital application checklist">
+        <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+        <div class="doc-card">
+          <div class="doc-top"><span class="doc-icon">▤</span><span class="status">GUIDE</span></div>
+          <div class="doc-line long"></div><div class="doc-line medium"></div>
+          <div class="check-row"><span>✓</span><i></i></div>
+          <div class="check-row"><span>✓</span><i></i></div>
+          <div class="check-row"><span class="empty"></span><i></i></div>
+          <div class="doc-footer">Your application checklist</div>
+        </div>
+        <div class="float-chip chip-top">✓ Easy to understand</div>
+        <div class="float-chip chip-bottom">🌐 3 languages</div>
+      </div>
+    </section>
+
+    <section class="section" id="categories">
+      <div class="section-heading"><div><div class="eyebrow">FIND THE RIGHT GUIDANCE</div><h2 data-en="Explore services" data-hi="सेवाएँ देखें" data-mr="सेवा पाहा">Explore services</h2><p data-en="Choose a category to get started." data-hi="शुरू करने के लिए एक श्रेणी चुनें।" data-mr="सुरू करण्यासाठी एक विभाग निवडा.">Choose a category to get started.</p></div><span class="section-count">13 STARTER GUIDES</span></div>
+      <div class="category-grid" id="categoryGrid">
+        <a class="category-card" href="{{ url_for('services', category='Education & Scholarships' ) }}" data-search="education scholarship student"><span class="category-icon purple">▣</span><h3 data-en="Education & Scholarships" data-hi="शिक्षा और छात्रवृत्ति" data-mr="शिक्षण आणि शिष्यवृत्ती">Education & Scholarships</h3><p data-en="Student support and scholarship guidance" data-hi="छात्र सहायता और छात्रवृत्ति की जानकारी" data-mr="विद्यार्थी सहाय्य आणि शिष्यवृत्ती मार्गदर्शन">Student support and scholarship guidance</p><span class="arrow">↗</span></a>
+        <a class="category-card" href="{{ url_for('services', category='Certificates' ) }}" data-search="certificates income caste domicile birth"><span class="category-icon blue">▤</span><h3 data-en="Certificates" data-hi="प्रमाणपत्र" data-mr="प्रमाणपत्रे">Certificates</h3><p data-en="Understand common certificate processes" data-hi="प्रमाणपत्र प्रक्रियाएँ समझें" data-mr="प्रमाणपत्र प्रक्रिया समजून घ्या">Understand common certificate processes</p><span class="arrow">↗</span></a>
+        <a class="category-card" href="{{ url_for('services', category='Employment & Skills' ) }}" data-search="employment job skill"><span class="category-icon orange">⌘</span><h3 data-en="Employment & Skills" data-hi="रोज़गार और कौशल" data-mr="रोजगार आणि कौशल्य">Employment & Skills</h3><p data-en="Jobs, training and skill programmes" data-hi="नौकरी, प्रशिक्षण और कौशल योजनाएँ" data-mr="नोकरी, प्रशिक्षण आणि कौशल्य योजना">Jobs, training and skill programmes</p><span class="arrow">↗</span></a>
+        <a class="category-card" href="{{ url_for('services', category='Health Schemes' ) }}" data-search="health medical insurance"><span class="category-icon green">✚</span><h3 data-en="Health Schemes" data-hi="स्वास्थ्य योजनाएँ" data-mr="आरोग्य योजना">Health Schemes</h3><p data-en="Health-related services and schemes" data-hi="स्वास्थ्य सेवाएँ और योजनाएँ" data-mr="आरोग्य सेवा आणि योजना">Health-related services and schemes</p><span class="arrow">↗</span></a>
+        <a class="category-card" href="{{ url_for('services', category='Social Welfare' ) }}" data-search="social welfare family support"><span class="category-icon pink">♡</span><h3 data-en="Social Welfare" data-hi="सामाजिक कल्याण" data-mr="सामाजिक कल्याण">Social Welfare</h3><p data-en="Support programmes for eligible citizens" data-hi="पात्र नागरिकों के लिए सहायता योजनाएँ" data-mr="पात्र नागरिकांसाठी सहाय्य योजना">Support programmes for eligible citizens</p><span class="arrow">↗</span></a>
+        <a class="category-card" href="{{ url_for('services', category='Agriculture' ) }}" data-search="agriculture farmer crop"><span class="category-icon lime">❋</span><h3 data-en="Agriculture" data-hi="कृषि" data-mr="शेती">Agriculture</h3><p data-en="Information for farmers and rural communities" data-hi="किसानों और ग्रामीण समुदायों के लिए जानकारी" data-mr="शेतकरी आणि ग्रामीण भागासाठी माहिती">Information for farmers and rural communities</p><span class="arrow">↗</span></a>
+        <a class="category-card" href="{{ url_for('services', category='Identity & Documents' ) }}" data-search="identity documents id aadhaar"><span class="category-icon cyan">▣</span><h3 data-en="Identity & Documents" data-hi="पहचान और दस्तावेज़" data-mr="ओळख आणि कागदपत्रे">Identity & Documents</h3><p data-en="Guidance for important personal documents" data-hi="महत्वपूर्ण व्यक्तिगत दस्तावेज़ों की जानकारी" data-mr="महत्त्वाच्या वैयक्तिक कागदपत्रांसाठी मार्गदर्शन">Guidance for important personal documents</p><span class="arrow">↗</span></a>
+        <a class="category-card" href="{{ url_for('services', category='Senior Citizens' ) }}" data-search="senior citizen pension elderly"><span class="category-icon yellow">♙</span><h3 data-en="Senior Citizens" data-hi="वरिष्ठ नागरिक" data-mr="ज्येष्ठ नागरिक">Senior Citizens</h3><p data-en="Services and support for older adults" data-hi="बुज़ुर्गों के लिए सेवाएँ और सहायता" data-mr="ज्येष्ठ नागरिकांसाठी सेवा आणि सहाय्य">Services and support for older adults</p><span class="arrow">↗</span></a>
+      </div>
+      <p class="no-results" id="noResults" hidden>No matching category found. Try another search.</p>
+    </section>
+
+    <section class="how-section" id="how"><div class="how-inner"><div><div class="eyebrow">LESS CONFUSION, MORE CONFIDENCE</div><h2 data-en="A clearer way to get started." data-hi="शुरुआत करने का एक आसान तरीका।" data-mr="सुरुवात करण्याचा सोपा मार्ग.">A clearer way to get started.</h2><p data-en="FORMHELP AI is designed to explain processes in plain language, one step at a time." data-hi="FORMHELP AI प्रक्रियाओं को सरल भाषा में, एक-एक चरण करके समझाने के लिए बनाया गया है।" data-mr="FORMHELP AI प्रक्रिया सोप्या भाषेत, टप्प्याटप्प्याने समजावण्यासाठी तयार केले आहे.">FORMHELP AI is designed to explain processes in plain language, one step at a time.</p></div>
+      <div class="steps"><div><b>01</b><span><strong>Find a service</strong><small>Search or browse a category.</small></span></div><div><b>02</b><span><strong>Understand the process</strong><small>Read simple explanations and document guidance.</small></span></div><div><b>03</b><span><strong>Prepare your checklist</strong><small>Know what to check before applying.</small></span></div></div>
+    </div></section>
+  </main>
+  <footer><a class="brand" href="/"><span class="brand-mark">F</span><span>FORMHELP <b>AI</b></span></a><p>Independent guidance platform · Always verify details with the official authority.</p><span>© 2026 FORMHELP AI</span></footer>
+  <script src="{{ url_for('static', filename='script.js') }}"></script>
+<script src="{{ url_for('static', filename='stage5-i18n.js') }}"></script>
+</body>
+</html>
