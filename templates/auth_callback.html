@@ -1,0 +1,17 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Confirm account | FORMHELP AI"><link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='auth.css') }}"></head><body class="auth-page"><main class="auth-layout"><section class="auth-card callback-card"><div class="card-eyebrow">FORMHELP AI SECURITY</div><h2 id="callbackTitle">Checking your secure link…</h2><p class="card-subtitle" id="callbackMessage">Please wait while we verify your email.</p><div id="resetPanel" hidden><label>New password<input id="newPassword" type="password" minlength="8" autocomplete="new-password" placeholder="At least 8 characters"></label><button class="primary-button" id="savePassword">Update password →</button></div><a class="primary-button callback-link" id="continueLink" href="{{ url_for('login') }}" hidden>Continue to sign in →</a></section></main><script>
+(async function(){
+ const title=document.getElementById('callbackTitle'), msg=document.getElementById('callbackMessage'), reset=document.getElementById('resetPanel'), link=document.getElementById('continueLink');
+ const hash=new URLSearchParams(location.hash.replace(/^#/, ''));
+ const params=new URLSearchParams(location.search);
+ const token=hash.get('access_token'); const type=hash.get('type');
+ if(!token){title.textContent='Link unavailable';msg.textContent='This link is missing its secure session. Request a new verification or password-reset email.';link.hidden=false;return;}
+ if(type==='recovery'){
+   title.textContent='Choose a new password';msg.textContent='Enter a new password for your FORMHELP AI account.';reset.hidden=false;
+   document.getElementById('savePassword').onclick=async()=>{const password=document.getElementById('newPassword').value;if(password.length<8){msg.textContent='Password must contain at least 8 characters.';return;}const r=await fetch('{{ url_for("auth_update_password") }}',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({access_token:token,password})});const d=await r.json();msg.textContent=d.message||d.error; if(d.ok){reset.hidden=true;link.hidden=false;}};
+   return;
+ }
+ const response=await fetch('{{ url_for("auth_confirm") }}',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({access_token:token})});const data=await response.json();
+ if(data.ok){title.textContent='Email verified!';msg.textContent='Your FORMHELP AI account is now active.';link.href=data.redirect;link.textContent='Open your dashboard →';}else{title.textContent='Verification could not be completed';msg.textContent=data.error||'Request a new email and try again.';link.href='{{ url_for("login", verify=1) }}';link.textContent='Go to sign in →';}
+ link.hidden=false;
+})();
+</script></body></html>

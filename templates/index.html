@@ -8,6 +8,20 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
+  <section class="intro-screen" id="introScreen" aria-label="FORMHELP AI introduction" aria-hidden="true">
+    <div class="intro-glow intro-glow-one"></div><div class="intro-glow intro-glow-two"></div>
+    <div class="intro-content">
+      <div class="intro-brand"><span class="intro-logo">F</span><span>FORMHELP <b>AI</b></span></div>
+      <div class="intro-kicker"><span></span> YOUR GOVERNMENT GUIDANCE COMPANION</div>
+      <h1>Government services,<br><em>made easier.</em></h1>
+      <p>Understand schemes, prepare documents and take your next step with confidence — in a language you know.</p>
+      <div class="intro-features"><span>⌕ Discover schemes</span><span>▤ Understand documents</span><span>✦ Get AI guidance</span></div>
+      <div class="intro-actions"><button type="button" class="intro-enter" id="introEnter">Explore FORMHELP AI <span>→</span></button><button type="button" class="intro-skip" id="introSkip">Skip introduction</button></div>
+      <div class="intro-progress"><span></span></div>
+      <small>Available in English · हिन्दी · मराठी</small>
+    </div>
+    <div class="intro-visual" aria-hidden="true"><div class="intro-ring ring-a"></div><div class="intro-ring ring-b"></div><div class="intro-panel"><div class="intro-panel-head"><span>APPLICATION GUIDE</span><b>READY</b></div><div class="intro-panel-title">Your next steps</div><div class="intro-task"><i>✓</i><span><b>Find a scheme</b><small>Explore relevant programmes</small></span></div><div class="intro-task"><i>✓</i><span><b>Check documents</b><small>Prepare your checklist</small></span></div><div class="intro-task"><i class="pending">3</i><span><b>Apply with clarity</b><small>Follow the official process</small></span></div><div class="intro-panel-foot"><span>FORMHELP AI</span><span>Simple. Clear. Helpful.</span></div></div></div>
+  </section>
   <header class="topbar">
     <a class="brand" href="/" aria-label="FORMHELP AI home"><span class="brand-mark">F</span><span>FORMHELP <b>AI</b></span></a>
     <nav aria-label="Main navigation">
@@ -52,7 +66,7 @@
     </section>
 
     <section class="section" id="categories">
-      <div class="section-heading"><div><div class="eyebrow">FIND THE RIGHT GUIDANCE</div><h2 data-en="Explore services" data-hi="सेवाएँ देखें" data-mr="सेवा पाहा">Explore services</h2><p data-en="Choose a category to get started." data-hi="शुरू करने के लिए एक श्रेणी चुनें।" data-mr="सुरू करण्यासाठी एक विभाग निवडा.">Choose a category to get started.</p></div><span class="section-count">13 STARTER GUIDES</span></div>
+      <div class="section-heading"><div><div class="eyebrow">FIND THE RIGHT GUIDANCE</div><h2 data-en="Explore services" data-hi="सेवाएँ देखें" data-mr="सेवा पाहा">Explore services</h2><p data-en="Choose a category to get started." data-hi="शुरू करने के लिए एक श्रेणी चुनें।" data-mr="सुरू करण्यासाठी एक विभाग निवडा.">Choose a category to get started.</p></div><span class="section-count">{{ catalogue_count }} SCHEME & SERVICE GUIDES</span></div>
       <div class="category-grid" id="categoryGrid">
         <a class="category-card" href="{{ url_for('services', category='Education & Scholarships' ) }}" data-search="education scholarship student"><span class="category-icon purple">▣</span><h3 data-en="Education & Scholarships" data-hi="शिक्षा और छात्रवृत्ति" data-mr="शिक्षण आणि शिष्यवृत्ती">Education & Scholarships</h3><p data-en="Student support and scholarship guidance" data-hi="छात्र सहायता और छात्रवृत्ति की जानकारी" data-mr="विद्यार्थी सहाय्य आणि शिष्यवृत्ती मार्गदर्शन">Student support and scholarship guidance</p><span class="arrow">↗</span></a>
         <a class="category-card" href="{{ url_for('services', category='Certificates' ) }}" data-search="certificates income caste domicile birth"><span class="category-icon blue">▤</span><h3 data-en="Certificates" data-hi="प्रमाणपत्र" data-mr="प्रमाणपत्रे">Certificates</h3><p data-en="Understand common certificate processes" data-hi="प्रमाणपत्र प्रक्रियाएँ समझें" data-mr="प्रमाणपत्र प्रक्रिया समजून घ्या">Understand common certificate processes</p><span class="arrow">↗</span></a>
@@ -71,6 +85,7 @@
     </div></section>
   </main>
   <footer><a class="brand" href="/"><span class="brand-mark">F</span><span>FORMHELP <b>AI</b></span></a><p>Independent guidance platform · Always verify details with the official authority.</p><span>© 2026 FORMHELP AI</span></footer>
+  <script src="{{ url_for('static', filename='intro.js') }}"></script>
   <script src="{{ url_for('static', filename='script.js') }}"></script>
 <script src="{{ url_for('static', filename='stage5-i18n.js') }}"></script>
 </body>

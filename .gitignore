@@ -4,3 +4,4 @@ __pycache__/
 formhelp.db
 .env
 instance/
+*.log

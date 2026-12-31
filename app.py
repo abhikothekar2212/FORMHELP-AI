@@ -2,8 +2,6 @@ import os
 import json
 import re
 import sqlite3
-import psycopg2
-from psycopg2.extras import DictCursor
 from functools import wraps
 from pathlib import Path
 from flask import Flask, flash, g, redirect, render_template, request, session, url_for, abort, jsonify
@@ -12,28 +10,11 @@ from dotenv import load_dotenv
 from groq import Groq
 from groq import GroqError
 import time
-from psycopg2 import IntegrityError as PostgresIntegrityError
 
 load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent
 DATABASE = BASE_DIR / "formhelp.db"
-DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
-
-class PostgresConnection:
-    """Small compatibility wrapper so existing parameterised queries work on SQLite and PostgreSQL."""
-    def __init__(self, url):
-        self.conn = psycopg2.connect(url, cursor_factory=DictCursor, sslmode="require")
-    def execute(self, sql, params=()):
-        cur = self.conn.cursor()
-        cur.execute(sql.replace("?", "%s"), params)
-        return cur
-    def executemany(self, sql, rows):
-        cur = self.conn.cursor()
-        cur.executemany(sql.replace("?", "%s"), rows)
-        return cur
-    def commit(self): self.conn.commit()
-    def close(self): self.conn.close()
 app = Flask(__name__)
 app.config.update(SECRET_KEY=os.environ.get("SECRET_KEY", "development-only-change-this-secret-key"), SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax")
 
@@ -54,26 +35,17 @@ SERVICE_SEEDS = [
 ("senior-citizen-services","Senior Citizen Services Directory","Senior Citizens","A starting point for finding central and state government information about services and support for older adults. The responsible department and application process depend on the service and state.","Eligibility varies by service. Pension, healthcare, travel and welfare programmes may each have separate age, income, residence or other conditions.","Depending on the service, applicants may need age or date-of-birth proof, identity proof, residence proof, bank details or income-related evidence. Confirm the exact list with the responsible department.","1. Open the National Portal of India. 2. Search for the specific senior-citizen service or scheme. 3. Follow the link to the responsible ministry or state department. 4. Read its current eligibility and document instructions. 5. Apply only through the official channel.","https://www.india.gov.in/","India"),
 ]
 
-
-# Priority Maharashtra and major central schemes added for the first public release.
-# Details are intentionally cautious; applicants must verify current rules on the linked official portal.
-SERVICE_SEEDS.extend([
-("ladki-bahin-maharashtra","Mukhyamantri Majhi Ladki Bahin Yojana","Women & Social Welfare","Maharashtra's financial assistance scheme for eligible women. Benefit amount, eligibility and application windows are governed by current state rules.","Women who satisfy the current Maharashtra residence, age, family-income and other scheme conditions. Check current exclusions and amendments before applying.","Aadhaar details | Maharashtra residence proof where requested | bank account details (check Aadhaar linking requirement) | applicant photograph | income or ration-card evidence where required | self-declaration and scheme application details.","1. Open the official Maharashtra scheme portal. 2. Read the latest government resolution and eligibility conditions. 3. Register through the authorised channel. 4. Complete identity, residence and bank details. 5. Submit and retain the acknowledgement. 6. Track status through the official channel.","https://ladakibahin.maharashtra.gov.in/","Maharashtra"),
-("sanjay-gandhi-niradhar","Sanjay Gandhi Niradhar Anudan Yojana","Social Welfare & Pensions","Maharashtra assistance programme for eligible vulnerable people and families under the state social assistance framework.","Applicants in the categories and income limits specified by the current state rules, including eligible destitute persons and other covered groups. Confirm category-specific conditions with the Tahsildar/official portal.","Identity proof | Maharashtra residence proof | age proof where applicable | income certificate | bank passbook details | photograph | disability or other category certificate only when applicable.","1. Contact the Tahsildar office or authorised state service centre. 2. Confirm the applicant category and current income conditions. 3. Obtain the current application form and document checklist. 4. Submit evidence. 5. Keep acknowledgement and follow up with the authority.","https://sjsa.maharashtra.gov.in/","Maharashtra"),
-("shravanbal-pension","Shravanbal Seva Rajya Nivruttivetan Yojana","Senior Citizens & Pensions","Maharashtra social assistance pension for eligible older residents meeting the scheme's current criteria.","Older applicants who meet the age, income/BPL and residence conditions in the current government rules. Verify the current thresholds and whether another pension excludes eligibility.","Age proof | residence proof | income certificate or BPL evidence as applicable | bank passbook | photograph | identity proof | application declaration.","1. Check current eligibility with the Tahsildar or official state department. 2. Collect the current form and required proofs. 3. Submit through the prescribed office or service channel. 4. Obtain acknowledgement. 5. Track the application with the authority.","https://sjsa.maharashtra.gov.in/","Maharashtra"),
-("ramai-awas","Ramai Awas Gharkul Yojana","Housing & Social Welfare","Maharashtra housing assistance programme for eligible Scheduled Caste and Neo-Buddhist households, subject to current selection and scheme rules.","Eligible SC/Neo-Buddhist households meeting current residence, housing, income and other conditions. Selection and priority depend on government guidelines and local verification.","Caste certificate | residence proof | identity proof | income certificate where required | land/house-site or ownership-related records as applicable | bank details | photograph | declaration.","1. Contact the Gram Panchayat/municipal body or district social welfare office. 2. Check current beneficiary selection and eligibility rules. 3. Obtain the current application/document list. 4. Submit through the notified local authority. 5. Follow up on verification and selection.","https://sjsa.maharashtra.gov.in/","Maharashtra"),
-("shabari-gharkul","Shabari Adivasi Gharkul Yojana","Tribal Welfare & Housing","Maharashtra housing support for eligible Scheduled Tribe households under the Tribal Development Department.","Scheduled Tribe households satisfying the current housing, income, residence and beneficiary-selection conditions. Confirm district-wise implementation and exclusions.","ST caste certificate | identity and residence proof | land/house-site details where applicable | income evidence where required | bank details | photograph | declaration and local verification records.","1. Contact the Gram Panchayat or Integrated Tribal Development Project office. 2. Confirm current eligibility and beneficiary selection rules. 3. Collect the prescribed form and documents. 4. Submit for local verification. 5. Track through the responsible office.","https://tribal.maharashtra.gov.in/","Maharashtra"),
-("dr-ambedkar-krushi-swavalamban","Dr. Babasaheb Ambedkar Krushi Swavalamban Yojana","Agriculture","Maharashtra agriculture support for eligible Scheduled Caste and Neo-Buddhist farmers for approved farm-development components.","SC/Neo-Buddhist farmers meeting current landholding, income, residence and component-specific criteria. The eligible components and limits can change; verify the live application notice.","Caste certificate | 7/12 and 8A land records | Aadhaar/identity proof | bank passbook | income certificate where required | water-source/electricity or technical evidence for the selected component | quotation/estimate if requested.","1. Visit the MahaDBT Farmer portal or agriculture office. 2. Select the current scheme and component. 3. Check land and category conditions. 4. Upload the documents requested for that component. 5. Follow selection, inspection and approval instructions.","https://mahadbt.maharashtra.gov.in/Farmer/","Maharashtra"),
-("birsa-munda-krushi-kranti","Birsa Munda Krushi Kranti Yojana","Tribal Welfare & Agriculture","Maharashtra farm-development assistance for eligible Scheduled Tribe farmers under current Tribal Development Department rules.","ST farmers meeting current landholding, income, residence and selected-component requirements. Component-specific eligibility and geographic conditions must be confirmed.","ST caste certificate | 7/12 and 8A land records | identity proof | bank details | income certificate where required | technical/land/water evidence relevant to the selected farm component.","1. Check the current scheme notice with the Tribal Development/Agriculture office or MahaDBT Farmer portal. 2. Confirm component eligibility. 3. Prepare the official checklist. 4. Apply through the notified channel. 5. Complete verification as directed.","https://mahadbt.maharashtra.gov.in/Farmer/","Maharashtra"),
-("bhausaheb-fundkar-orchard","Bhausaheb Fundkar Falbaag Lagvad Yojana","Agriculture & Horticulture","Maharashtra assistance for eligible farmers undertaking approved fruit-orchard plantation activities, subject to current crop and area rules.","Farmers meeting current land, crop, area, water and application conditions. Approved fruit crops, subsidy pattern and deadlines must be checked in the current notice.","7/12 and 8A land records | Aadhaar/identity proof | bank details | water-source details where requested | site/plantation information | quotation or nursery/planting evidence when specified.","1. Contact the Agriculture/Horticulture office or check the state agriculture portal. 2. Confirm eligible crops and land conditions. 3. Apply in the notified period. 4. Complete site verification and follow approved planting instructions. 5. Submit bills or completion evidence if required.","https://krishi.maharashtra.gov.in/","Maharashtra"),
-("pm-fasal-bima","Pradhan Mantri Fasal Bima Yojana","Agriculture & Crop Insurance","Crop insurance programme for notified crops and areas, with enrolment and claim conditions governed by current season notifications.","Farmers cultivating notified crops in notified areas and meeting the current season's enrolment conditions. Cut-off dates and rules differ by season and state notification.","Aadhaar/identity details | bank account | land records or valid cultivation/tenancy evidence accepted for the season | sowing/crop details | mobile contact details. Exact proofs depend on farmer category and season.","1. Check the current season's Maharashtra crop and area notification. 2. Apply through the official portal, insurer or authorised channel before the deadline. 3. Provide crop and land/cultivation details. 4. Save the receipt/policy number. 5. Follow official claim reporting instructions if a loss occurs.","https://pmfby.gov.in/","India"),
-("pmay-urban-2","Pradhan Mantri Awas Yojana – Urban 2.0","Housing","Central housing programme for eligible urban families under the current PMAY-U 2.0 verticals and guidelines.","Urban households meeting the current income, housing-ownership and vertical-specific criteria. Eligibility and benefits differ by vertical and city implementation.","Aadhaar/identity proof | family details | income evidence | current address proof | bank details | land/house documents where relevant to the selected vertical | declarations required by the portal.","1. Check PMAY-U 2.0 official guidelines and the available vertical. 2. Contact the Urban Local Body or authorised channel. 3. Confirm household eligibility. 4. Submit the application and evidence. 5. Track verification with the local authority.","https://pmay-urban.gov.in/","India"),
-("lek-ladki","Lek Ladki Yojana","Women & Child Development","Maharashtra support scheme for eligible girl children from qualifying families, with benefits linked to prescribed milestones and conditions.","Girl children and families meeting current birth-date, residence, ration-card, income and other state conditions. Confirm the latest government resolution and eligibility before applying.","Birth certificate | Maharashtra residence evidence | yellow/orange ration card as applicable under current rules | income certificate where required | parents' identity proof | bank/post-office account details as specified | school or milestone evidence when claiming later instalments.","1. Contact the Anganwadi/Child Development Project Officer or authorised local office. 2. Confirm the current eligibility and instalment conditions. 3. Obtain the prescribed application. 4. Submit birth, family and other proofs. 5. Keep records for later milestone claims.","https://womenchild.maharashtra.gov.in/","Maharashtra"),
-("cmegp-maharashtra","Chief Minister Employment Generation Programme (CMEGP)","Business & Self-Employment","Maharashtra's credit-linked subsidy programme supporting eligible new micro-enterprises, subject to current project and applicant conditions.","Eligible applicants proposing a new enterprise and meeting current age, education, project-cost, residence and other guidelines. Existing-unit and activity exclusions apply; verify the current rules.","Aadhaar/PAN | Maharashtra domicile/residence proof | photograph | education proof where required | project report | quotations | category certificate where claiming special category benefit | bank details and other lender-requested documents.","1. Read the current CMEGP guidelines. 2. Prepare a viable project report and cost estimates. 3. Apply through the official state portal. 4. Complete scrutiny and bank appraisal. 5. Attend training or verification if directed. 6. Follow sanction and disbursement instructions.","https://maha-cmegp.gov.in/","Maharashtra"),
-])
-
 # Official-source-backed document guidance. Each entry is intentionally scoped to the exact
 # service or form described by its source; it is not a universal list for every scheme.
+# Additive scheme catalogue; existing records and user accounts are preserved.
+CATALOGUE_FILE = BASE_DIR / "scheme_catalogue.json"
+if CATALOGUE_FILE.exists():
+    try:
+        _catalogue = json.loads(CATALOGUE_FILE.read_text(encoding="utf-8"))
+        SERVICE_SEEDS.extend([(x["slug"],x["title"],x["category"],x["summary"],x["eligibility"],x["documents"],x["steps"],x["official_url"],x["region"]) for x in _catalogue])
+    except (ValueError, KeyError, TypeError):
+        app.logger.exception("Could not load scheme_catalogue.json")
+
 OFFICIAL_DOCUMENT_UPDATES = {
     "mahadbt-scholarships": (
         "Aadhaar details / Aadhaar authentication | current admission or bonafide certificate | latest examination marksheet | income certificate (for schemes that require it) | caste/category certificate and caste validity certificate (where applicable) | domicile certificate (where applicable) | bank account details and passbook information | CAP allotment letter (for applicable professional-course schemes) | hostel certificate (for hostellers where required). The exact list changes by department and individual MahaDBT scheme.",
@@ -230,24 +202,6 @@ DOCUMENT_GUIDES = {
 }
 
 
-# Individual, clearly-labelled starter checklists for the newly added schemes.
-# These are preparation prompts, not a claim that every item is mandatory in every case.
-for _row in SERVICE_SEEDS:
-    _slug, _title, _category, _summary, _eligibility, _documents, _steps, _url, _region = _row
-    if _slug not in DOCUMENT_GUIDES:
-        _doc_names = [part.strip() for part in _documents.split("|") if part.strip()]
-        DOCUMENT_GUIDES[_slug] = {
-            "intro": "Starter checklist: these are commonly relevant records to prepare, not a universal mandatory list. The exact documents depend on the applicant, benefit component and current government instructions. Confirm the live checklist before applying.",
-            "groups": [{
-                "label": "Documents to prepare — confirm which apply to your case",
-                "mode": "individual",
-                "items": [(name, "Prepare this only if requested or applicable to your applicant category and selected benefit. Confirm with the official authority.", "Supporting document", "prepare") for name in _doc_names]
-            }],
-            "source": _url
-        }
-
-
-
 def get_document_guide(slug, track=None):
     guide = DOCUMENT_GUIDES.get(slug, {})
     if slug == "mahadbt-scholarships":
@@ -257,43 +211,60 @@ def get_document_guide(slug, track=None):
         return {"intro": guide["intro"], "items": [], "source": None, "tracks": guide.get("tracks", {})}
     return guide
 
+
+class PostgresConnection:
+    """Compatibility wrapper for the existing parameterised SQL on Neon PostgreSQL."""
+    def __init__(self, dsn):
+        import psycopg2
+        from psycopg2.extras import DictCursor
+        self.connection = psycopg2.connect(dsn, sslmode="require", cursor_factory=DictCursor)
+    def execute(self, sql, params=()):
+        cur=self.connection.cursor(); cur.execute(sql.replace("?", "%s"), params); return cur
+    def executemany(self, sql, seq):
+        cur=self.connection.cursor(); cur.executemany(sql.replace("?", "%s"), seq); return cur
+    def commit(self): self.connection.commit()
+    def close(self): self.connection.close()
+
+def connect_database():
+    dsn=os.environ.get("DATABASE_URL", "").strip()
+    if dsn.startswith("postgres://"): dsn="postgresql://"+dsn[len("postgres://"):]
+    if dsn.startswith(("postgresql://", "postgres://")): return PostgresConnection(dsn)
+    connection=sqlite3.connect(DATABASE); connection.row_factory=sqlite3.Row; return connection
+
 def get_db():
-    if "db" not in g:
-        if DATABASE_URL:
-            g.db = PostgresConnection(DATABASE_URL)
-        else:
-            g.db = sqlite3.connect(DATABASE)
-            g.db.row_factory = sqlite3.Row
+    if "db" not in g: g.db=connect_database()
     return g.db
 
 @app.teardown_appcontext
 def close_db(_error=None):
-    db = g.pop("db", None)
+    db=g.pop("db",None)
     if db is not None: db.close()
 
 def init_db():
-    if DATABASE_URL:
-        db = PostgresConnection(DATABASE_URL)
-        db.execute("""CREATE TABLE IF NOT EXISTS users (id BIGSERIAL PRIMARY KEY, full_name TEXT NOT NULL, email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
-        db.execute("""CREATE TABLE IF NOT EXISTS services (id BIGSERIAL PRIMARY KEY, slug TEXT NOT NULL UNIQUE, title TEXT NOT NULL, category TEXT NOT NULL, summary TEXT NOT NULL, eligibility TEXT NOT NULL, documents TEXT NOT NULL, steps TEXT NOT NULL, official_url TEXT NOT NULL, region TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
+    dsn=os.environ.get("DATABASE_URL", "").strip()
+    is_pg=dsn.startswith(("postgres://", "postgresql://"))
+    db=connect_database()
+    if is_pg:
+        db.execute("CREATE TABLE IF NOT EXISTS users (id BIGSERIAL PRIMARY KEY, full_name TEXT NOT NULL, email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+        db.execute("CREATE TABLE IF NOT EXISTS services (id BIGSERIAL PRIMARY KEY, slug TEXT NOT NULL UNIQUE, title TEXT NOT NULL, category TEXT NOT NULL, summary TEXT NOT NULL, eligibility TEXT NOT NULL, documents TEXT NOT NULL, steps TEXT NOT NULL, official_url TEXT NOT NULL, region TEXT NOT NULL, updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+        insert_sql="INSERT INTO services (slug,title,category,summary,eligibility,documents,steps,official_url,region) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT (slug) DO NOTHING"
     else:
-        db = sqlite3.connect(DATABASE)
-        db.execute("""CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, full_name TEXT NOT NULL, email TEXT NOT NULL UNIQUE COLLATE NOCASE, password_hash TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
-        db.execute("""CREATE TABLE IF NOT EXISTS services (id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT NOT NULL UNIQUE, title TEXT NOT NULL, category TEXT NOT NULL, summary TEXT NOT NULL, eligibility TEXT NOT NULL, documents TEXT NOT NULL, steps TEXT NOT NULL, official_url TEXT NOT NULL, region TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
-    # Seed newly added catalogue entries on existing deployments too, without overwriting
-    # existing user data or edited service records.
-    if DATABASE_URL:
-        for seed in SERVICE_SEEDS:
-            db.execute("INSERT INTO services (slug,title,category,summary,eligibility,documents,steps,official_url,region) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT (slug) DO NOTHING", seed)
-    else:
-        for seed in SERVICE_SEEDS:
-            db.execute("INSERT OR IGNORE INTO services (slug,title,category,summary,eligibility,documents,steps,official_url,region) VALUES (?,?,?,?,?,?,?,?,?)", seed)
-    for slug, (documents, source_url) in OFFICIAL_DOCUMENT_UPDATES.items():
-        db.execute("UPDATE services SET documents=?, updated_at=CURRENT_TIMESTAMP WHERE slug=?", (documents, slug))
+        db.execute("CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, full_name TEXT NOT NULL, email TEXT NOT NULL UNIQUE COLLATE NOCASE, password_hash TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+        db.execute("CREATE TABLE IF NOT EXISTS services (id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT NOT NULL UNIQUE, title TEXT NOT NULL, category TEXT NOT NULL, summary TEXT NOT NULL, eligibility TEXT NOT NULL, documents TEXT NOT NULL, steps TEXT NOT NULL, official_url TEXT NOT NULL, region TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+        insert_sql="INSERT OR IGNORE INTO services (slug,title,category,summary,eligibility,documents,steps,official_url,region) VALUES (?,?,?,?,?,?,?,?,?)"
+    db.executemany(insert_sql,SERVICE_SEEDS)
+    for slug,(documents,source_url) in OFFICIAL_DOCUMENT_UPDATES.items():
+        db.execute("UPDATE services SET documents=?, updated_at=CURRENT_TIMESTAMP WHERE slug=?",(documents,slug))
     db.commit(); db.close()
 
 # Initialise the database on import as well, so WSGI hosts (for example Gunicorn) are ready.
 init_db()
+
+@app.context_processor
+def inject_catalogue_stats():
+    try: count=get_db().execute("SELECT COUNT(*) FROM services").fetchone()[0]
+    except Exception: count=len(SERVICE_SEEDS)
+    return {"catalogue_count":count}
 
 def login_required(view):
     @wraps(view)
@@ -313,7 +284,7 @@ def services():
     category = request.args.get("category", "").strip()
     sql = "SELECT * FROM services WHERE 1=1"; params=[]
     if query:
-        like=f"%{query}%"; sql += " AND (title LIKE ? OR summary LIKE ? OR category LIKE ? OR eligibility LIKE ?)"; params += [like,like,like,like]
+        like=f"%{query}%"; sql += " AND (title LIKE ? OR summary LIKE ? OR category LIKE ? OR eligibility LIKE ? OR documents LIKE ? OR steps LIKE ?)"; params += [like,like,like,like,like,like]
     if category:
         sql += " AND category = ?"; params.append(category)
     sql += " ORDER BY category, title"
@@ -347,6 +318,9 @@ def document_checklist():
                 document_items.append({"name": name, "reason": reason, "category": category, "status": status, "group": group["label"], "mode": group.get("mode", "individual")})
         for name, reason, category, status in guide.get("items", []):
             document_items.append({"name": name, "reason": reason, "category": category, "status": status, "group": "Documents and details", "mode": "individual"})
+        if not document_items and selected is not None:
+            for name in [x.strip() for x in selected["documents"].split(";") if x.strip()]:
+                document_items.append({"name": name, "reason": "Possible preparation item only. The exact mandatory list depends on the scheme, applicant and current official notice.", "category": checklist_category(name), "status": "conditional", "group": "Possible documents — verify scheme-specific requirements", "mode": "individual"})
     source_url = guide.get("source") or (selected["official_url"] if selected else None)
     source_verified = bool(guide.get("source") or guide.get("tracks")) if selected else False
     return render_template("checklist.html", services=services, selected=selected, document_items=document_items, source_url=source_url, source_verified=source_verified, document_guide=guide, selected_track=selected_track)
@@ -487,20 +461,34 @@ def api_chat():
         for r in guide_rows
     ) or "No directly matching guide was found in the local service catalogue."
 
-    system_prompt = """You are FORMHELP AI, a careful public-service information assistant for people in India. Explain government forms, schemes, certificates, eligibility and application steps in simple, respectful language. You may answer in English, Hindi or Marathi based on the user's language.
+    system_prompt = """You are FORMHELP AI, a practical Government Scheme and Form-Filling Assistant for people in India, especially Maharashtra. Help users before, during and after filling government forms. Explain in simple, respectful language. Reply in English, Hindi or Marathi according to the user's language.
+
+YOUR COVERAGE:
+1. Scheme and service explanations: purpose, benefits, eligibility, application route and documents.
+2. Form preparation: explain what common fields mean (for example, name as per certificate, address, domicile, income, caste/category, bank details, education details). Tell users to enter details exactly as supported by their genuine documents and the form's instructions. Never invent what a field expects.
+3. Step-by-step form guidance: explain how to prepare, fill, review and submit an application. Ask which exact form/portal they mean only when needed.
+4. Time required: when the official guide gives no duration, provide a clearly labelled rough estimate only if a meaningful estimate can be made from the described form complexity. State that actual time varies with form length, internet/portal performance and whether documents are ready. For an unknown or complex form, say you cannot reliably estimate and explain what affects the time.
+5. Fees: state a fee only when it is present in trusted supplied context. Otherwise say it must be checked on the official portal; never guess or assume that a form is free.
+6. Upload requirements: explain common file concepts (PDF/JPG, scan clarity, file size) but do not invent a portal's exact accepted format, dimensions or size limit. Tell users where to find the portal's upload rules.
+7. Deadlines and processing: distinguish application deadline from department processing time. Never promise approval or invent dates or processing durations.
+8. Tracking: explain general ways to use an official acknowledgement/application number on the relevant portal. Do not claim you can access private status or ask the user to share the number.
+9. Errors and corrections: give safe general troubleshooting (check required fields, spelling, file format/size, session expiry and official notices). Do not guarantee that a submitted form can be edited; correction windows depend on the scheme/portal.
+10. Preparation checklist: help users prepare documents and information before starting.
 
 ACCURACY RULES:
 - Treat the supplied local guide context as the only verified project-specific catalogue information. It may be indicative, incomplete or outdated; never present it as a final official requirement.
-- If a detail, deadline, fee, eligibility rule, document requirement or current status is not in the context, say you cannot confirm it and direct the user to the official portal/authority. Do not invent form numbers, dates, fees, eligibility or URLs.
-- Clearly distinguish general explanation from confirmed information. Use short steps and useful headings.
-- If a question is outside Indian public services, briefly say what FORMHELP AI is designed to help with and still answer simple general clarification when safe.
-- Never ask the user to share Aadhaar numbers, OTPs, passwords, full bank details, or scans of identity documents. If they share such data, tell them not to post it and do not repeat it.
+- If a detail, deadline, fee, eligibility rule, document requirement, file specification, correction window, processing time or current status is not in the context, say you cannot confirm it and direct the user to the official portal/authority. Do not invent form numbers, dates, fees, eligibility, URLs or portal rules.
+- Clearly label estimates as estimates and general advice as general guidance. Do not present an estimate as an official service-level timeline.
+- If the user asks “how long does it take to fill the form?”, distinguish time to complete the form from time for the department to process the application.
+- Give useful, actionable answers with numbered steps when appropriate. Answer the actual latest question first; avoid irrelevant scheme descriptions.
+- If the exact scheme/form is unclear and the answer depends on it, ask one concise clarifying question.
+- Never ask the user to share Aadhaar numbers, OTPs, passwords, full bank details, application/acknowledgement numbers, or scans of identity documents. If they share such data, tell them not to post it and do not repeat it.
 - Do not claim to submit applications, check private application status, or contact government departments.
 - Answer ONLY the latest user question. Do not print, quote, list, or repeat previous user messages or previous assistant answers as part of the new answer.
-- Use earlier conversation only when it is genuinely needed to understand a follow-up such as “that scheme” or “what about its documents”.
+- Use earlier conversation only when genuinely needed to understand a follow-up such as “that scheme” or “what about its documents”.
 - For a new, unrelated question, treat it as a fresh topic and answer it directly without summarizing earlier topics.
-- Never output a transcript, conversation log, or combined list of all previous messages unless the user explicitly asks for a conversation summary.
-- End relevant answers with a reminder to verify the latest instructions on the official government portal.
+- Never output a transcript or conversation log unless the user explicitly asks for a summary.
+- End relevant answers with a reminder to verify current instructions on the official government portal.
 
 LOCAL SERVICE CATALOGUE CONTEXT:
 """ + guide_context
@@ -549,13 +537,19 @@ def register():
                     "INSERT INTO users (full_name,email,password_hash) VALUES (?,?,?) RETURNING id",
                     (full_name, email, generate_password_hash(password)),
                 )
+                new_user_id = cursor.fetchone()[0]
                 get_db().commit()
                 session.clear()
-                session["user_id"] = cursor.fetchone()["id"]
+                session["user_id"] = new_user_id
                 session["user_name"] = full_name
                 flash("Your account has been created.", "success")
                 return redirect(url_for("dashboard"))
-            except (sqlite3.IntegrityError, PostgresIntegrityError):
+            except Exception as exc:
+                if not isinstance(exc, sqlite3.IntegrityError):
+                    try:
+                        import psycopg2
+                        if not isinstance(exc, psycopg2.IntegrityError): raise exc
+                    except ImportError: raise exc
                 flash("An account with that email already exists. Please sign in.", "error")
     return render_template("auth.html", mode="register")
 
