@@ -26,8 +26,7 @@
   <header class="topbar">
     <a class="brand" href="/" aria-label="FORMHELP AI home"><span class="brand-mark">F</span><span>FORMHELP <b>AI</b></span></a>
     <nav aria-label="Main navigation">
-      <a href="{{ url_for('services') }}" data-en="Explore services" data-hi="सेवाएँ देखें" data-mr="सेवा पाहा">Explore services</a>
-      <a href="#how" data-en="How it works" data-hi="यह कैसे काम करता है" data-mr="हे कसे कार्य करते">How it works</a>
+      <a href="{{ url_for('services') }}">Explore services</a><a href="{{ url_for('assistant') }}">AI Assistant</a><a href="{{ url_for('document_checklist') }}">Documents</a><a href="{{ url_for('form_dictionary') }}">Form dictionary</a>
     </nav>
     <label class="language-label" for="language">Language
       <select id="language" aria-label="Choose language">
@@ -49,6 +48,7 @@
           <input id="serviceSearch" name="q" type="search" placeholder="What service are you looking for?" aria-label="Search services">
           <button type="submit" data-en="Search" data-hi="खोजें" data-mr="शोधा">Search</button>
         </form>
+        <div class="hero-actions"><a class="hero-ai-link" href="{{ url_for('assistant') }}">✦ Ask FORMHELP AI</a><a class="hero-secondary-link" href="{{ url_for('services') }}">Browse all services →</a></div>
         <div class="trust-note">ⓘ <span data-en="Guidance is informational. Always verify requirements on the official government website." data-hi="यह जानकारी मार्गदर्शन के लिए है। आधिकारिक सरकारी वेबसाइट पर आवश्यकताएँ जाँचें।" data-mr="ही माहिती मार्गदर्शनासाठी आहे. अधिकृत सरकारी वेबसाइटवर तपशील तपासा.">Guidance is informational. Always verify requirements on the official government website.</span></div>
       </div>
       <div class="hero-art" aria-label="Illustration of a digital application checklist">
@@ -81,11 +81,14 @@
       <p class="no-results" id="noResults" hidden>No matching category found. Try another search.</p>
     </section>
 
+    <section class="section featured-section"><div class="section-heading"><div><div class="eyebrow">START WITH POPULAR GUIDES</div><h2>Helpful services to explore</h2><p>Open a guide to understand the process and prepare your next steps.</p></div><a class="featured-view-all" href="{{ url_for('services') }}">View all services →</a></div><div class="featured-grid">{% for item in featured_services %}<a class="featured-card" href="{{ url_for('service_detail', slug=item.slug) }}"><span>{{ item.category }}</span><h3>{{ item.title }}</h3><p>{{ item.summary }}</p><b>Read guide →</b></a>{% endfor %}</div></section>
+    <section class="tools-section"><div class="section-heading"><div><div class="eyebrow">MORE WAYS TO GET CLARITY</div><h2>Tools for every step</h2><p>Explore simple resources before you apply.</p></div></div><div class="tools-grid"><a href="{{ url_for('document_checklist') }}"><span>▤</span><h3>Document checklist</h3><p>Review documents one by one and prepare with confidence.</p><b>Open checklist →</b></a><a href="{{ url_for('form_dictionary') }}"><span>Aa</span><h3>Form dictionary</h3><p>Understand common government terms in plain language.</p><b>Explore terms →</b></a><a href="{{ url_for('faq') }}"><span>?</span><h3>Frequently asked questions</h3><p>Find answers about forms, documents and AI guidance.</p><b>Read FAQs →</b></a><a href="{{ url_for('how_it_works') }}"><span>✓</span><h3>How it works</h3><p>See how to use FORMHELP AI from search to preparation.</p><b>Learn more →</b></a></div></section>
+
     <section class="how-section" id="how"><div class="how-inner"><div><div class="eyebrow">LESS CONFUSION, MORE CONFIDENCE</div><h2 data-en="A clearer way to get started." data-hi="शुरुआत करने का एक आसान तरीका।" data-mr="सुरुवात करण्याचा सोपा मार्ग.">A clearer way to get started.</h2><p data-en="FORMHELP AI is designed to explain processes in plain language, one step at a time." data-hi="FORMHELP AI प्रक्रियाओं को सरल भाषा में, एक-एक चरण करके समझाने के लिए बनाया गया है।" data-mr="FORMHELP AI प्रक्रिया सोप्या भाषेत, टप्प्याटप्प्याने समजावण्यासाठी तयार केले आहे.">FORMHELP AI is designed to explain processes in plain language, one step at a time.</p></div>
       <div class="steps"><div><b>01</b><span><strong>Find a service</strong><small>Search or browse a category.</small></span></div><div><b>02</b><span><strong>Understand the process</strong><small>Read simple explanations and document guidance.</small></span></div><div><b>03</b><span><strong>Prepare your checklist</strong><small>Know what to check before applying.</small></span></div></div>
     </div></section>
   </main>
-  <footer><a class="brand" href="/"><span class="brand-mark">F</span><span>FORMHELP <b>AI</b></span></a><p>Independent guidance platform · Always verify details with the official authority.</p><span>© 2026 FORMHELP AI</span></footer>
+  <footer><a class="brand" href="/"><span class="brand-mark">F</span><span>FORMHELP <b>AI</b></span></a><div class="footer-links"><a href="{{ url_for('services') }}">Explore services</a><a href="{{ url_for('assistant') }}">AI assistant</a><a href="{{ url_for('document_checklist') }}">Documents</a><a href="{{ url_for('form_dictionary') }}">Form dictionary</a><a href="{{ url_for('faq') }}">FAQs</a></div><p>Independent guidance platform · Always verify details with the official authority.</p><span>© 2027 FORMHELP AI</span></footer>
   <script src="{{ url_for('static', filename='intro.js') }}"></script>
   <script src="{{ url_for('static', filename='script.js') }}"></script>
 <script src="{{ url_for('static', filename='stage5-i18n.js') }}"></script>

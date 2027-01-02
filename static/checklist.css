@@ -20,3 +20,5 @@
 .guide-intro { padding: 13px 15px; border-left: 3px solid #315ec8; background: #f5f8ff; color: #53657d; border-radius: 8px; line-height: 1.55; }
 .checklist-group-title { grid-column: 1 / -1; padding: 9px 0 2px; border-bottom: 1px solid #e5eaf1; }
 @media (max-width: 640px) { .track-picker .picker-row { flex-direction: column; } .track-picker select, .track-picker button { width: 100%; } }
+/* Consistent detail page presentation */
+.detail-hero{border-radius:22px;background:linear-gradient(120deg,#f1f5ff,#fbfcff);border:1px solid #e6ecf8;padding:clamp(25px,5vw,48px)}.detail-panel{border-radius:18px;border-color:#e5eaf3;box-shadow:0 8px 25px rgba(20,33,61,.035)}.official-button{border-radius:10px}

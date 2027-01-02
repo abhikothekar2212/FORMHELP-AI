@@ -13,3 +13,5 @@
 .document-guide-panel .source-line { margin:14px 0; font-size:11px; color:#68758a; }
 .document-guide-panel .source-line a { color:#2859d8; font-weight:800; }
 @media(max-width:600px){.document-guide-panel .scheme-track-grid{grid-template-columns:1fr;}}
+/* Refined directory cards and search controls */
+.catalog-wrap{max-width:1320px}.catalog-head{max-width:760px}.catalog-head h1{letter-spacing:-1.8px}.catalog-search{border:1px solid #e5eaf3;border-radius:16px;box-shadow:0 10px 30px rgba(20,33,61,.045);padding:10px;background:#fff}.service-grid{gap:17px}.service-card{border-radius:17px;border-color:#e5eaf3;box-shadow:0 4px 15px rgba(20,33,61,.025);transition:transform .2s,box-shadow .2s,border-color .2s}.service-card:hover{transform:translateY(-4px);border-color:#cbd8fa;box-shadow:0 16px 34px rgba(20,33,61,.08)}.service-card h2{line-height:1.35}
