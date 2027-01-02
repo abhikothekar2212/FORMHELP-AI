@@ -3,6 +3,7 @@ import json
 import re
 import sqlite3
 from functools import wraps
+from urllib.parse import urlparse
 from pathlib import Path
 from flask import Flask, flash, g, redirect, render_template, request, session, url_for, abort, jsonify
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -266,12 +267,23 @@ def inject_catalogue_stats():
     except Exception: count=len(SERVICE_SEEDS)
     return {"catalogue_count":count}
 
+def _safe_next_url(target):
+    """Allow only local relative destinations after authentication."""
+    if not target or not isinstance(target, str):
+        return None
+    parsed = urlparse(target)
+    if parsed.scheme or parsed.netloc or target.startswith(("//", "\\")) or "\\" in target:
+        return None
+    if not target.startswith("/"):
+        return None
+    return target
+
 def login_required(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
         if "user_id" not in session:
-            flash("Please sign in to open your dashboard.", "info")
-            return redirect(url_for("login"))
+            flash("Please sign in or create an account to continue.", "info")
+            return redirect(url_for("login", next=request.full_path.rstrip("?")))
         return view(*args, **kwargs)
     return wrapped
 
@@ -388,6 +400,7 @@ def checklist_reason(document_name):
     return "May support the information entered in the application. Check the official service list for the exact purpose and format."
 
 @app.route("/assistant")
+@login_required
 def assistant():
     return render_template("assistant.html")
 
@@ -437,6 +450,8 @@ def api_translate():
 
 @app.route("/api/chat", methods=["POST"])
 def api_chat():
+    if "user_id" not in session:
+        return jsonify({"error": "Please sign in to use the AI assistant.", "login_url": url_for("login", next=url_for("assistant"))}), 401
     """Server-side Groq chat endpoint. The API key is never sent to the browser."""
     api_key = os.environ.get("GROQ_API_KEY", "").strip()
     if not api_key:
@@ -547,8 +562,9 @@ LOCAL SERVICE CATALOGUE CONTEXT:
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
+    next_url = _safe_next_url(request.values.get("next", ""))
     if "user_id" in session:
-        return redirect(url_for("dashboard"))
+        return redirect(next_url or url_for("dashboard"))
     if request.method == "POST":
         full_name = request.form.get("full_name", "").strip()
         email = request.form.get("email", "").strip().lower()
@@ -574,7 +590,7 @@ def register():
                 session["user_id"] = new_user_id
                 session["user_name"] = full_name
                 flash("Your account has been created.", "success")
-                return redirect(url_for("dashboard"))
+                return redirect(next_url or url_for("dashboard"))
             except Exception as exc:
                 if not isinstance(exc, sqlite3.IntegrityError):
                     try:
@@ -582,12 +598,13 @@ def register():
                         if not isinstance(exc, psycopg2.IntegrityError): raise exc
                     except ImportError: raise exc
                 flash("An account with that email already exists. Please sign in.", "error")
-    return render_template("auth.html", mode="register")
+    return render_template("auth.html", mode="register", next_url=next_url or "")
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
+    next_url = _safe_next_url(request.values.get("next", ""))
     if "user_id" in session:
-        return redirect(url_for("dashboard"))
+        return redirect(next_url or url_for("dashboard"))
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
@@ -597,9 +614,9 @@ def login():
             session["user_id"] = user["id"]
             session["user_name"] = user["full_name"]
             flash("Welcome back! You are signed in.", "success")
-            return redirect(url_for("dashboard"))
+            return redirect(next_url or url_for("dashboard"))
         flash("Email or password is incorrect.", "error")
-    return render_template("auth.html", mode="login")
+    return render_template("auth.html", mode="login", next_url=next_url or "")
 
 @app.route("/dashboard")
 @login_required

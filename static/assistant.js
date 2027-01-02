@@ -133,6 +133,7 @@
       });
       const data = await response.json();
       typing.remove();
+      if (response.status === 401) { window.location.href = data.login_url || '/login?next=%2Fassistant'; return; }
       if (!response.ok) throw new Error(data.error || 'The request could not be completed.');
 
       addMessage('assistant', data.answer, data.sources || []);
