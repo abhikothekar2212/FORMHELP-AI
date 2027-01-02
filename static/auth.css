@@ -48,3 +48,8 @@
   .dashboard-page .topbar > .stage5-language { order: 2; margin-left: auto; }
   .dashboard-page .topbar > .user-nav { order: 3; margin-left: 0; }
 }
+
+.forgot-password-row{display:flex;justify-content:flex-end;margin-top:-8px}.forgot-password-row a{font-size:11px;font-weight:700;color:#2859d8;text-decoration:none}.forgot-password-row a:hover{text-decoration:underline}.recovery-layout{max-width:1000px}
+
+/* Simple maths CAPTCHA on account recovery */
+.math-captcha-label{display:flex;flex-direction:column;gap:9px}.math-question{display:inline-flex;align-items:center;justify-content:center;align-self:flex-start;min-width:104px;padding:11px 18px;border:1px solid #dce5f4;border-radius:12px;background:#f3f6fc;color:#18345f;font-size:18px;font-weight:800;letter-spacing:.08em}.auth-card .flash{overflow-wrap:anywhere}

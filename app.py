@@ -11,6 +11,8 @@ from dotenv import load_dotenv
 from groq import Groq
 from groq import GroqError
 import time
+import secrets
+import string
 
 load_dotenv()
 
@@ -248,10 +250,12 @@ def init_db():
     if is_pg:
         db.execute("CREATE TABLE IF NOT EXISTS users (id BIGSERIAL PRIMARY KEY, full_name TEXT NOT NULL, email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)")
         db.execute("CREATE TABLE IF NOT EXISTS services (id BIGSERIAL PRIMARY KEY, slug TEXT NOT NULL UNIQUE, title TEXT NOT NULL, category TEXT NOT NULL, summary TEXT NOT NULL, eligibility TEXT NOT NULL, documents TEXT NOT NULL, steps TEXT NOT NULL, official_url TEXT NOT NULL, region TEXT NOT NULL, updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+        db.execute("CREATE TABLE IF NOT EXISTS password_recovery_requests (id BIGSERIAL PRIMARY KEY, reference TEXT NOT NULL UNIQUE, email TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)")
         insert_sql="INSERT INTO services (slug,title,category,summary,eligibility,documents,steps,official_url,region) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT (slug) DO NOTHING"
     else:
         db.execute("CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, full_name TEXT NOT NULL, email TEXT NOT NULL UNIQUE COLLATE NOCASE, password_hash TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
         db.execute("CREATE TABLE IF NOT EXISTS services (id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT NOT NULL UNIQUE, title TEXT NOT NULL, category TEXT NOT NULL, summary TEXT NOT NULL, eligibility TEXT NOT NULL, documents TEXT NOT NULL, steps TEXT NOT NULL, official_url TEXT NOT NULL, region TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+        db.execute("CREATE TABLE IF NOT EXISTS password_recovery_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, reference TEXT NOT NULL UNIQUE, email TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
         insert_sql="INSERT OR IGNORE INTO services (slug,title,category,summary,eligibility,documents,steps,official_url,region) VALUES (?,?,?,?,?,?,?,?,?)"
     db.executemany(insert_sql,SERVICE_SEEDS)
     for slug,(documents,source_url) in OFFICIAL_DOCUMENT_UPDATES.items():
@@ -402,7 +406,7 @@ def checklist_reason(document_name):
 @app.route("/assistant")
 @login_required
 def assistant():
-    return render_template("assistant.html")
+    return render_template("assistant.html", user_name=session.get("user_name", "there"))
 
 @app.route("/api/translate", methods=["POST"])
 def api_translate():
@@ -559,6 +563,45 @@ LOCAL SERVICE CATALOGUE CONTEXT:
     except Exception:
         app.logger.exception("Unexpected assistant error")
         return jsonify({"error": "Something went wrong while preparing the answer. Please try again."}), 500
+
+@app.route("/forgot-password", methods=["GET", "POST"])
+def forgot_password():
+    # A short arithmetic challenge deters automated submissions. It is not identity verification.
+    if request.method == "GET" or "recovery_math_answer" not in session:
+        left = secrets.randbelow(8) + 2
+        right = secrets.randbelow(8) + 2
+        session["recovery_math_answer"] = str(left + right)
+        session["recovery_math_question"] = f"{left} + {right} = ?"
+
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        answer = request.form.get("math_answer", "").strip()
+        expected = str(session.pop("recovery_math_answer", ""))
+        session.pop("recovery_math_question", None)
+        if not email or len(email) > 254 or "@" not in email:
+            flash("Please enter a valid registered email address.", "error")
+        elif not expected or not secrets.compare_digest(answer, expected):
+            flash("The maths answer is incorrect. Please solve the new question and try again.", "error")
+        else:
+            # Requests are recorded for an administrator to verify out-of-band.
+            reference = secrets.token_hex(4).upper()
+            db = get_db()
+            db.execute(
+                "INSERT INTO password_recovery_requests (reference, email, status) VALUES (?, ?, ?)",
+                (reference, email, "pending")
+            )
+            db.commit()
+            flash("Your recovery request has been recorded. An administrator must verify your identity before helping you reset the password. Keep this reference: " + reference, "success")
+            return redirect(url_for("login"))
+
+        # Always issue a fresh challenge after a failed submission.
+        left = secrets.randbelow(8) + 2
+        right = secrets.randbelow(8) + 2
+        session["recovery_math_answer"] = str(left + right)
+        session["recovery_math_question"] = f"{left} + {right} = ?"
+
+    return render_template("forgot_password.html", math_question=session.get("recovery_math_question", ""))
+
 
 @app.route("/register", methods=["GET", "POST"])
 def register():

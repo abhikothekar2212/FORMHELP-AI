@@ -52,3 +52,22 @@ Never ask users to share OTPs, passwords, full bank details or identity-document
 
 ## Updated UI and welcome introduction
 The homepage now includes a first-visit, full-screen welcome introduction. Visitors can enter or skip it, and the choice is stored in their browser so it does not repeat on every visit. The refreshed visual system improves spacing, cards, navigation, typography, responsive layouts and shared styling across the website.
+
+
+## Password recovery email configuration
+
+The Forgot password flow uses a signed, single-purpose reset link that expires after 30 minutes. To send reset emails in production, configure these environment variables in Render (or your local `.env`):
+
+- `SMTP_HOST` — your email provider's SMTP host
+- `SMTP_PORT` — usually `587` for STARTTLS
+- `SMTP_USERNAME` — SMTP account username
+- `SMTP_PASSWORD` — SMTP password or provider app password (never commit this value)
+- `SMTP_FROM` — verified sender email address
+
+For Gmail, use Google's app-password feature where available; do not use your normal account password. If SMTP is not configured, the site will show an error when a reset email is requested. The app does not use Supabase for password recovery.
+
+
+## Password recovery (no email/SMTP required)
+The Forgot Password page uses a server-validated arithmetic CAPTCHA and records a pending request in `password_recovery_requests`. The CAPTCHA only slows automated submissions; it does not prove account ownership. An administrator must verify the requester through a trusted channel before changing the password.
+
+After verification, run `py admin_reset_password.py` from the project folder (or `python admin_reset_password.py` in the deployment environment), enter the verified account email, and set a new password. The utility updates the password hash and marks pending requests for that email as completed. Do not expose the database or ask users to send passwords/OTPs. No SMTP environment variables are required.
