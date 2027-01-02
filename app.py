@@ -566,7 +566,9 @@ LOCAL SERVICE CATALOGUE CONTEXT:
 
 @app.route("/forgot-password", methods=["GET", "POST"])
 def forgot_password():
-    # A short arithmetic challenge deters automated submissions. It is not identity verification.
+    # Simple classroom-demo recovery: email + arithmetic CAPTCHA.
+    # Note: CAPTCHA is not proof of account ownership; use a verified recovery
+    # method before deploying this flow for real accounts.
     if request.method == "GET" or "recovery_math_answer" not in session:
         left = secrets.randbelow(8) + 2
         right = secrets.randbelow(8) + 2
@@ -576,25 +578,31 @@ def forgot_password():
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
         answer = request.form.get("math_answer", "").strip()
+        new_password = request.form.get("new_password", "")
+        confirm_password = request.form.get("confirm_password", "")
         expected = str(session.pop("recovery_math_answer", ""))
         session.pop("recovery_math_question", None)
+
         if not email or len(email) > 254 or "@" not in email:
             flash("Please enter a valid registered email address.", "error")
         elif not expected or not secrets.compare_digest(answer, expected):
             flash("The maths answer is incorrect. Please solve the new question and try again.", "error")
+        elif len(new_password) < 8:
+            flash("New password must be at least 8 characters long.", "error")
+        elif new_password != confirm_password:
+            flash("The new passwords do not match.", "error")
         else:
-            # Requests are recorded for an administrator to verify out-of-band.
-            reference = secrets.token_hex(4).upper()
             db = get_db()
-            db.execute(
-                "INSERT INTO password_recovery_requests (reference, email, status) VALUES (?, ?, ?)",
-                (reference, email, "pending")
-            )
-            db.commit()
-            flash("Your recovery request has been recorded. An administrator must verify your identity before helping you reset the password. Keep this reference: " + reference, "success")
-            return redirect(url_for("login"))
+            user = db.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone()
+            if user is None:
+                flash("No account was found with that email address.", "error")
+            else:
+                db.execute("UPDATE users SET password_hash=? WHERE id=?", (generate_password_hash(new_password), user["id"]))
+                db.commit()
+                session.clear()
+                flash("Your password has been changed. Please sign in with your new password.", "success")
+                return redirect(url_for("login"))
 
-        # Always issue a fresh challenge after a failed submission.
         left = secrets.randbelow(8) + 2
         right = secrets.randbelow(8) + 2
         session["recovery_math_answer"] = str(left + right)
